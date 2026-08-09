@@ -10,6 +10,10 @@ const lastUpdated = document.getElementById('lastUpdated');
 let timer = null;
 let loading = false;
 
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 function formatNumber(v) {
   if (!Number.isFinite(v)) return '—';
   const a = Math.abs(v);
@@ -27,6 +31,16 @@ function fieldGroup(source, field) {
   return 'other';
 }
 
+function lineColor(source, field) {
+  const group = fieldGroup(source, field);
+  if (group === 'frequency') return cssVar('--line-frequency');
+  if (group === 'power') return cssVar('--line-power');
+  if (group === 'other') return cssVar('--line-other');
+  if (source === 'gsr') return cssVar('--gsr-accent');
+  if (source === 'eeg') return cssVar('--eeg-accent');
+  return cssVar('--line-signal');
+}
+
 function drawLineChart(canvas, points, source, field) {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
@@ -37,14 +51,14 @@ function drawLineChart(canvas, points, source, field) {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  const pad = { l: 44, r: 12, t: 12, b: 26 };
+  const pad = { l: 48, r: 12, t: 12, b: 26 };
   const w = width - pad.l - pad.r;
   const h = height - pad.t - pad.b;
   ctx.clearRect(0, 0, width, height);
 
   if (!points || points.length < 2) {
-    ctx.fillStyle = '#92a4b8';
-    ctx.font = '12px system-ui';
+    ctx.fillStyle = cssVar('--muted');
+    ctx.font = '14px "EB Garamond", Garamond, Georgia, serif';
     ctx.fillText('Not enough data', pad.l, 40);
     return;
   }
@@ -62,30 +76,31 @@ function drawLineChart(canvas, points, source, field) {
     ymin -= padY; ymax += padY;
   }
 
-  // Grid
-  ctx.strokeStyle = 'rgba(255,255,255,.08)';
+  ctx.strokeStyle = cssVar('--grid');
   ctx.lineWidth = 1;
-  ctx.fillStyle = '#92a4b8';
-  ctx.font = '10px system-ui';
+  ctx.fillStyle = cssVar('--muted');
+  ctx.font = '12px "EB Garamond", Garamond, Georgia, serif';
+
   for (let i = 0; i <= 4; i++) {
     const y = pad.t + (h * i / 4);
-    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(width - pad.r, y); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(width - pad.r, y);
+    ctx.stroke();
     const val = ymax - (ymax - ymin) * i / 4;
-    ctx.fillText(formatNumber(val), 4, y + 3);
+    ctx.fillText(formatNumber(val), 4, y + 4);
   }
 
-  // Time labels
   const start = new Date(xmin);
   const end = new Date(xmax);
-  ctx.fillText(start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), pad.l, height - 6);
+  const startText = start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
   const endText = end.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  ctx.fillText(startText, pad.l, height - 6);
   const tw = ctx.measureText(endText).width;
   ctx.fillText(endText, width - pad.r - tw, height - 6);
 
-  // Line color chosen by semantic RF grouping; others use accent.
-  const group = fieldGroup(source, field);
-  ctx.strokeStyle = group === 'frequency' ? '#a78bfa' : group === 'power' ? '#66d9ef' : '#58d68d';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = lineColor(source, field);
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   let started = false;
   for (const p of points) {
@@ -94,15 +109,19 @@ function drawLineChart(canvas, points, source, field) {
     if (!Number.isFinite(xms) || !Number.isFinite(yv)) continue;
     const x = pad.l + ((xms - xmin) / Math.max(1, xmax - xmin)) * w;
     const y = pad.t + (1 - (yv - ymin) / (ymax - ymin)) * h;
-    if (!started) { ctx.moveTo(x, y); started = true; }
-    else ctx.lineTo(x, y);
+    if (!started) {
+      ctx.moveTo(x, y);
+      started = true;
+    } else {
+      ctx.lineTo(x, y);
+    }
   }
   ctx.stroke();
 }
 
 function categoryShell(sourceKey, data) {
   const section = document.createElement('section');
-  section.className = 'category';
+  section.className = `category source-${sourceKey}`;
   section.innerHTML = `
     <div class="category-head">
       <div class="category-title">
@@ -119,7 +138,6 @@ function categoryShell(sourceKey, data) {
     return section;
   }
 
-  // For RF, order frequency first, then dB/power/SNR, then remaining fields.
   const ordered = [...data.numericFields].sort((a, b) => {
     const rank = g => ({ frequency: 0, power: 1, other: 2, signal: 0 }[g]);
     return rank(fieldGroup(sourceKey, a)) - rank(fieldGroup(sourceKey, b)) || a.localeCompare(b);
