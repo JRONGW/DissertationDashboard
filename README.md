@@ -1,7 +1,7 @@
 # InfluxDB EEG / RF / GSR Dashboard
 <img width="3818" height="1946" alt="22dda7d9ccf5a8e398fd88e01d5cc673" src="https://github.com/user-attachments/assets/64bd153b-abf6-4287-b45e-22c3efc3947c" />
 
-##Deployed
+## Deployed
 https://dissertation-dashboard-4measurements.onrender.com/
 
 
